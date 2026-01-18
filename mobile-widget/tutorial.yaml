@@ -1,0 +1,456 @@
+---
+guide:
+  title: "React Native Expo Android Home Screen Widget Guide with TypeScript & NativeWind"
+  description: "Complete guide for creating Android home screen widgets using TypeScript/TSX without Android Studio"
+  assumptions:
+    - "NativeWind is already configured"
+    - "Expo app is already installed and set up"
+    - "Using TypeScript/TSX files"
+
+prerequisites:
+  node_js:
+    version: "20.x or higher"
+    installation_url: "https://nodejs.org/"
+    verification:
+      - "node --version"
+      - "npm --version"
+  
+  expo_cli:
+    installation: "npm install -g expo-cli eas-cli"
+    verification:
+      - "expo --version"
+      - "eas --version"
+  
+  expo_account:
+    steps:
+      - "Go to https://expo.dev/signup"
+      - "Create a free account"
+      - "Verify your email"
+      - "Run: eas login"
+  
+  expo_go_android:
+    steps:
+      - "Open Google Play Store"
+      - "Search for 'Expo Go'"
+      - "Install the app"
+      - "Login with your Expo account"
+
+installation:
+  step_1:
+    title: "Install Widget Dependencies"
+    command: "npx expo install react-native-android-widget expo-dev-client"
+    description: "Installs the Android widget library and expo dev client"
+  
+  step_2:
+    title: "Update app.json Configuration"
+    file: "app.json"
+    content:
+      expo:
+        name: "my-home-widget"
+        slug: "my-home-widget"
+        version: "1.0.0"
+        orientation: "portrait"
+        icon: "./assets/icon.png"
+        userInterfaceStyle: "light"
+        splash:
+          image: "./assets/splash.png"
+          resizeMode: "contain"
+          backgroundColor: "#ffffff"
+        android:
+          adaptiveIcon:
+            foregroundImage: "./assets/adaptive-icon.png"
+            backgroundColor: "#ffffff"
+          package: "com.yourname.myhomewidget"
+        plugins:
+          - "expo-dev-client"
+          - "react-native-android-widget"
+    notes:
+      - "Change 'com.yourname.myhomewidget' to your unique package name"
+      - "Plugins array is critical for widget functionality"
+
+widget_creation:
+  step_3:
+    title: "Create Widget Task Handler"
+    file: "WidgetTaskHandler.tsx"
+    location: "Project root directory"
+    key_points:
+      - "Use TypeScript for type safety"
+      - "NativeWind className does NOT work in widgets"
+      - "Must use inline styles with typed ViewStyle and TextStyle"
+      - "Widget actions: WIDGET_ADDED, WIDGET_UPDATE, WIDGET_RESIZED, WIDGET_CLICK, WIDGET_DELETED"
+    
+    typescript_interfaces:
+      WidgetProps:
+        widgetInfo:
+          widgetId: "number"
+          width: "number"
+          height: "number"
+        widgetAction: "string"
+        renderWidget: "(component: React.ReactElement) => void"
+      
+      WeatherWidgetProps:
+        time: "string"
+        date: "string"
+        temp: "number"
+        clicked: "boolean (optional)"
+      
+      StatItemProps:
+        label: "string"
+        value: "string"
+    
+    main_function:
+      name: "widgetTaskHandler"
+      type: "async (props: WidgetProps) => Promise<void>"
+      purpose: "Handles all widget lifecycle events"
+      
+    component_structure:
+      WeatherWidget:
+        description: "Main widget display component"
+        styling: "Inline ViewStyle and TextStyle objects"
+        sections:
+          - "Header (date and time)"
+          - "Weather card (temperature and icon)"
+          - "Stats row (high, low, wind)"
+      
+      StatItem:
+        description: "Reusable stat display component"
+        props: "label and value"
+    
+    important_notes:
+      - "Widgets run in limited environment"
+      - "Cannot use NativeWind className syntax"
+      - "Must use typed inline styles"
+      - "Keep widget logic simple and performant"
+  
+  step_4:
+    title: "Create Main App Component"
+    file: "App.tsx"
+    location: "Project root directory"
+    key_points:
+      - "Register widget handler at app startup"
+      - "NativeWind DOES work in app components"
+      - "Use styled() wrapper for NativeWind support"
+    
+    main_features:
+      widget_registration:
+        function: "registerWidgetTaskHandler(widgetTaskHandler)"
+        timing: "Before component export"
+      
+      styled_components:
+        - "StyledView = styled(View)"
+        - "StyledText = styled(Text)"
+        - "StyledTouchableOpacity = styled(TouchableOpacity)"
+        - "StyledScrollView = styled(ScrollView)"
+      
+      app_sections:
+        header:
+          classes: "bg-blue-500 pt-16 pb-8 px-6 rounded-b-3xl"
+          content: "App title and description"
+        
+        instructions_card:
+          classes: "mx-4 mt-6 bg-white rounded-2xl p-6 shadow-lg"
+          content: "Step-by-step widget installation guide"
+        
+        update_button:
+          classes: "bg-blue-500 rounded-xl p-4 shadow-md"
+          function: "requestWidgetUpdate()"
+        
+        info_cards:
+          classes: "bg-white rounded-xl p-4 mb-3 shadow-sm"
+          content: "Feature highlights"
+      
+      helper_components:
+        InstructionStep:
+          props:
+            - "number: string"
+            - "text: string"
+          styling: "NativeWind classes"
+        
+        InfoCard:
+          props:
+            - "icon: string"
+            - "title: string"
+            - "description: string"
+          styling: "NativeWind classes"
+    
+    widget_update_function:
+      name: "requestWidgetUpdate"
+      type: "async () => Promise<void>"
+      actions:
+        - "Import requestWidgetUpdate from library"
+        - "Call with widgetName and callbacks"
+        - "Show success or error alert"
+
+building_and_deployment:
+  step_5:
+    title: "Configure EAS Build"
+    file: "eas.json"
+    location: "Project root directory"
+    content:
+      build:
+        development:
+          developmentClient: true
+          distribution: "internal"
+          android:
+            buildType: "apk"
+        preview:
+          distribution: "internal"
+          android:
+            buildType: "apk"
+        production:
+          android:
+            buildType: "apk"
+    notes:
+      - "Development profile enables dev client features"
+      - "APK format for easy installation on device"
+  
+  step_6:
+    title: "Configure EAS"
+    command: "eas build:configure"
+    interaction: "Select 'Android' when prompted"
+  
+  step_7:
+    title: "Build APK in Cloud"
+    command: "eas build --platform android --profile development"
+    process:
+      - "EAS uploads code to Expo servers"
+      - "Cloud build takes 10-20 minutes"
+      - "Returns QR code and download link"
+    build_url: "https://expo.dev/accounts/[your-account]/builds/[build-id]"
+  
+  step_8:
+    title: "Download and Install APK"
+    options:
+      option_1:
+        name: "Direct Download (Easiest)"
+        steps:
+          - "Open download URL on Android phone browser"
+          - "Download the APK file"
+          - "Tap downloaded file"
+          - "Allow 'Install from Unknown Sources' if prompted"
+          - "Install the app"
+      
+      option_2:
+        name: "QR Code"
+        steps:
+          - "Scan QR code from terminal"
+          - "Download and install"
+  
+  step_9:
+    title: "Add Widget to Home Screen"
+    steps:
+      - "Open the installed app"
+      - "Go to Android home screen"
+      - "Long press on empty space"
+      - "Tap 'Widgets'"
+      - "Scroll to find 'my-home-widget'"
+      - "Long press and drag widget to home screen"
+      - "Release to place it"
+    success_message: "Widget is now on your home screen! 🎉"
+
+typescript_configuration:
+  step_10:
+    title: "Create Type Definitions (Optional but Recommended)"
+    file: "types/react-native-android-widget.d.ts"
+    purpose: "Provide TypeScript types for the widget library"
+    
+    type_definitions:
+      WidgetInfo:
+        widgetId: "number"
+        width: "number"
+        height: "number"
+      
+      WidgetTaskHandlerProps:
+        widgetInfo: "WidgetInfo"
+        widgetAction: "string"
+        renderWidget: "(component: React.ReactElement) => void"
+      
+      WidgetTaskHandler:
+        type: "(props: WidgetTaskHandlerProps) => Promise<void>"
+      
+      RequestWidgetUpdateOptions:
+        widgetName: "string"
+        renderWidget: "() => void"
+        widgetNotFound: "() => void"
+    
+    benefits:
+      - "Better IDE autocomplete"
+      - "Type safety and error checking"
+      - "Self-documenting code"
+
+alternative_widgets:
+  counter_widget:
+    file: "CounterWidget.tsx"
+    description: "Simple counter widget example"
+    features:
+      - "Green background (#10b981)"
+      - "Large counter display"
+      - "Tap to count label"
+    interface:
+      CounterWidgetProps:
+        count: "number"
+    handler: "counterWidgetHandler"
+  
+  quote_widget:
+    file: "QuoteWidget.tsx"
+    description: "Daily quote widget example"
+    features:
+      - "Purple background (#8b5cf6)"
+      - "Italic quote text"
+      - "Author attribution"
+    interface:
+      QuoteWidgetProps:
+        quote: "string"
+        author: "string"
+    handler: "quoteWidgetHandler"
+    data:
+      quotes:
+        - text: "The only way to do great work is to love what you do."
+          author: "Steve Jobs"
+        - text: "Innovation distinguishes between a leader and a follower."
+          author: "Steve Jobs"
+        - text: "Stay hungry, stay foolish."
+          author: "Steve Jobs"
+
+important_notes:
+  nativewind_limitation:
+    widget_code:
+      location: "WidgetTaskHandler.tsx"
+      styling: "Typed inline styles (ViewStyle, TextStyle)"
+      reason: "Widgets run in limited environment without NativeWind support"
+    
+    app_code:
+      location: "App.tsx and components"
+      styling: "NativeWind className syntax"
+      reason: "Full React Native environment with NativeWind"
+  
+  typescript_benefits:
+    - "Type safety prevents runtime errors"
+    - "Better autocomplete in IDE"
+    - "Catch bugs during development"
+    - "Better code documentation"
+    - "Safer refactoring"
+  
+  widget_limitations:
+    - "Widget updates limited by Android (typically 30 minutes minimum)"
+    - "Cannot use animations or complex interactions"
+    - "Limited to basic React Native components (View, Text, Image)"
+    - "Not all styling properties work"
+  
+  testing_requirements:
+    - "Need real Android device or emulator"
+    - "Cannot test on iOS (requires native Swift)"
+    - "Rebuilding requires new development build"
+
+testing_and_updating:
+  update_widget:
+    manual: "Tap 'Update Widget' button in app"
+    automatic: "Auto-updates every 30 minutes"
+  
+  rebuild_after_changes:
+    command: "eas build --platform android --profile development"
+    steps:
+      - "Make code changes"
+      - "Run build command"
+      - "Download new APK"
+      - "Reinstall on device"
+
+troubleshooting:
+  unknown_sources_blocked:
+    problem: "Cannot install APK"
+    solution: "Settings → Security → Enable 'Unknown Sources'"
+  
+  widget_not_showing:
+    problem: "Widget not in widgets list"
+    solutions:
+      - "Ensure custom build APK is installed (not Expo Go)"
+      - "Restart phone"
+  
+  build_failed:
+    problem: "EAS build fails"
+    solutions:
+      - "Check app.json has unique android.package name"
+      - "Verify all dependencies are installed"
+      - "Check for TypeScript errors"
+  
+  widget_shows_error:
+    problem: "Widget displays error message"
+    solutions:
+      - "Check WidgetTaskHandler.tsx for syntax errors"
+      - "Ensure using inline styles, not className"
+      - "Verify all props are correctly typed"
+  
+  typescript_errors:
+    problem: "Type errors in IDE"
+    solutions:
+      - "Create type definitions file"
+      - "Restart TypeScript server"
+      - "Run: npm install"
+      - "Run: npx expo start --clear"
+  
+  build_typescript_errors:
+    problem: "Build fails with TypeScript errors"
+    solutions:
+      - "Fix all TypeScript errors before building"
+      - "Run: npx tsc --noEmit (to check for errors)"
+
+commands_reference:
+  installation:
+    - "npm install -g expo-cli eas-cli"
+    - "npx expo install react-native-android-widget expo-dev-client"
+  
+  authentication:
+    - "eas login"
+  
+  configuration:
+    - "eas build:configure"
+  
+  building:
+    - "eas build --platform android --profile development"
+  
+  verification:
+    - "node --version"
+    - "npm --version"
+    - "expo --version"
+    - "eas --version"
+  
+  typescript_checking:
+    - "npx tsc --noEmit"
+
+file_structure:
+  root:
+    - "App.tsx"
+    - "WidgetTaskHandler.tsx"
+    - "app.json"
+    - "eas.json"
+    - "babel.config.js"
+    - "tailwind.config.js"
+    - "tsconfig.json"
+  
+  types:
+    - "react-native-android-widget.d.ts"
+  
+  optional_widgets:
+    - "CounterWidget.tsx"
+    - "QuoteWidget.tsx"
+
+summary:
+  achievements:
+    - "Fully typed React Native Expo app with TypeScript"
+    - "NativeWind for app styling"
+    - "Real Android home screen widget"
+    - "Type-safe widget handlers"
+    - "Cloud builds (no Android Studio required)"
+  
+  typescript_advantages:
+    - "Catch errors before runtime"
+    - "Better IDE support"
+    - "Self-documenting code"
+    - "Safer refactoring"
+  
+  next_steps:
+    - "Customize widget design"
+    - "Add data fetching (weather API)"
+    - "Create multiple widget sizes"
+    - "Add widget interactions"
+    - "Implement data persistence"
