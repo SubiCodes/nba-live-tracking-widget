@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { ScheduleModule } from '@nestjs/schedule';
+import { CacheModule } from '@nestjs/cache-manager';
 import { NbaModule } from './nba/nba.module';
 
 @Module({
-  imports: [NbaModule],
-  controllers: [AppController],
-  providers: [AppService],
+  imports: [
+    ScheduleModule.forRoot(),
+    CacheModule.register({ isGlobal: true }),
+    NbaModule,
+  ],
 })
-export class AppModule {}
+export class AppModule { }
