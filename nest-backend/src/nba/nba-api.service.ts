@@ -22,7 +22,6 @@ export class NbaApiService {
         const url = 'https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json';
         try {
             const response = await this.axiosInstance.get(url);
-            console.log("NBA Schedule today: ", response.data);
             return response.data;
         } catch (error) {
             this.logger.error(`Scoreboard Fetch Failed: ${error.message}`);
