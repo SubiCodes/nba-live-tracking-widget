@@ -14,8 +14,8 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
         await this.handleDailyFetch();
     }
 
-    // Cron for 12:15:00 AM Philippines Time
-    @Cron('0 0 0 * * *', {
+
+    @Cron('0 0 23 * * *', {
         name: 'NBA_DAILY_SCHEDULE',
         timeZone: 'Asia/Manila',
     })
