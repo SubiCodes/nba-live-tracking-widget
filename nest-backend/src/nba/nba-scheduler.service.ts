@@ -1,13 +1,13 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { NbaApiService } from './nba-api.service';
-import { PrismaClient } from '@prisma/client/extension';
+import { PrismaService } from 'src/prisma/prisma.servicet';
 
 @Injectable()
 export class NbaSchedulerService implements OnApplicationBootstrap {
     private readonly logger = new Logger(NbaSchedulerService.name);
 
-    constructor(private readonly nbaApi: NbaApiService, private readonly prisma: PrismaClient) { }
+    constructor(private readonly nbaApi: NbaApiService, private readonly prisma: PrismaService) { }
 
     // Run on startup so you don't have to wait until midnight to test
     async onApplicationBootstrap() {
@@ -16,7 +16,7 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
     }
 
 
-    @Cron('0 0 23 * * *', {
+    @Cron('47 22 * * *', {  // ✅ 5 fields (standard cron)
         name: 'NBA_DAILY_SCHEDULE',
         timeZone: 'Asia/Manila',
     })
