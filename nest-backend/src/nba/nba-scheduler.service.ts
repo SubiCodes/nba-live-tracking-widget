@@ -16,7 +16,7 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
     }
 
 
-    @Cron('47 22 * * *', {  // ✅ 5 fields (standard cron)
+    @Cron('1 0 * * *', {  // ✅ 5 fields (standard cron)
         name: 'NBA_DAILY_SCHEDULE',
         timeZone: 'Asia/Manila',
     })
