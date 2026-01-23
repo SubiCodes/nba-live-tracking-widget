@@ -1,12 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
-import { AppService } from './app.service';
+// src/app.controller.ts
+import { Controller, Get, Param } from '@nestjs/common';
+import { NbaApiService } from './nba/nba-api.service';
 
-@Controller()
+@Controller('test')
 export class AppController {
-  constructor(private readonly appService: AppService) {}
+  constructor(private readonly nbaApi: NbaApiService) { }
 
-  @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  @Get('game/:id')
+  async testGameData(@Param('id') id: string) {
+    return await this.nbaApi.getGameBoxscore(id);
   }
 }

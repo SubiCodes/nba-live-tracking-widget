@@ -1,7 +1,10 @@
+// src/app.module.ts
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CacheModule } from '@nestjs/cache-manager';
 import { NbaModule } from './nba/nba.module';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
 
 @Module({
   imports: [
@@ -9,5 +12,7 @@ import { NbaModule } from './nba/nba.module';
     CacheModule.register({ isGlobal: true }),
     NbaModule,
   ],
+  controllers: [AppController], // Add this line
+  providers: [AppService],
 })
 export class AppModule { }
