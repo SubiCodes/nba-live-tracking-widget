@@ -62,6 +62,7 @@ src/nba/nba-events.gateway.ts
 src/nba/nba-scheduler.service.ts
 src/nba/nba-tracker.service.ts
 src/nba/nba.module.ts
+src/prisma/prisma.servicet.ts
 test/app.e2e-spec.ts
 test/jest-e2e.json
 tsconfig.build.json
@@ -218,6 +219,7 @@ export default tseslint.config(
     "@nestjs/platform-socket.io": "^11.1.12",
     "@nestjs/schedule": "^6.1.0",
     "@nestjs/websockets": "^11.1.12",
+    "@prisma/adapter-neon": "^7.3.0",
     "@prisma/client": "^7.3.0",
     "axios": "^1.13.2",
     "cache-manager": "^7.2.8",
@@ -598,13 +600,13 @@ export class NbaEventsGateway {
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { NbaApiService } from './nba-api.service';
-import { PrismaClient } from '@prisma/client/extension';
+import { PrismaService } from 'src/prisma/prisma.servicet';
 
 @Injectable()
 export class NbaSchedulerService implements OnApplicationBootstrap {
     private readonly logger = new Logger(NbaSchedulerService.name);
 
-    constructor(private readonly nbaApi: NbaApiService, private readonly prisma: PrismaClient) { }
+    constructor(private readonly nbaApi: NbaApiService, private readonly prisma: PrismaService) { }
 
     // Run on startup so you don't have to wait until midnight to test
     async onApplicationBootstrap() {
@@ -613,7 +615,7 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
     }
 
 
-    @Cron('31 22 * * * *', {
+    @Cron('1 0 * * *', {  // ✅ 5 fields (standard cron)
         name: 'NBA_DAILY_SCHEDULE',
         timeZone: 'Asia/Manila',
     })
@@ -697,11 +699,30 @@ import { NbaSchedulerService } from './nba-scheduler.service';
 import { NbaTrackerService } from './nba-tracker.service';
 import { NbaEventsGateway } from './nba-events.gateway';
 import { NbaApiService } from './nba-api.service';
+import { PrismaService } from 'src/prisma/prisma.servicet';
 
 @Module({
-  providers: [NbaSchedulerService, NbaTrackerService, NbaEventsGateway, NbaApiService]
+  providers: [NbaSchedulerService, NbaTrackerService, NbaEventsGateway, NbaApiService, PrismaService]
 })
 export class NbaModule { }
+</file>
+
+<file path="src/prisma/prisma.servicet.ts">
+// src/prisma/prisma.service.ts
+import { Injectable } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client'; // adjust path to your generated client
+import { PrismaNeon } from '@prisma/adapter-neon';
+
+@Injectable()
+export class PrismaService extends PrismaClient {
+    constructor() {
+        const adapter = new PrismaNeon({
+            connectionString: process.env.DATABASE_URL as string,
+        });
+
+        super({ adapter });
+    }
+}
 </file>
 
 <file path="test/app.e2e-spec.ts">
