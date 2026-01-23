@@ -28,4 +28,18 @@ export class NbaApiService {
             throw error;
         }
     }
+
+    async getGameBoxscore(gameId: string) {
+        // The gameId should be a 10-digit string (e.g., '0022300001')
+        const url = `https://cdn.nba.com/static/json/liveData/boxscore/boxscore_${gameId}.json`;
+
+        try {
+            const response = await this.axiosInstance.get(url);
+            // This returns the full boxscore including period-by-period scoring and player stats
+            return response.data;
+        } catch (error) {
+            this.logger.error(`Boxscore Fetch Failed for Game ${gameId}: ${error.message}`);
+            throw error;
+        }
+    }
 }
