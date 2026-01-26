@@ -70,6 +70,7 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
           awayTeamWins: game.awayTeam.wins,
           awayTeamLosses: game.awayTeam.losses,
           gameTimePH,
+          status: 'SCHEDULED',
         };
       });
 
@@ -77,7 +78,14 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
         gamesToSave.map((game) =>
           this.prisma.game.upsert({
             where: { gameId: game.gameId },
-            update: game,
+            update: {
+              // We update wins/losses in case they changed from yesterday,
+              // but we DON'T update status to SCHEDULED if it's already LIVE or FINAL
+              homeTeamWins: game.homeTeamWins,
+              homeTeamLosses: game.homeTeamLosses,
+              awayTeamWins: game.awayTeamWins,
+              awayTeamLosses: game.awayTeamLosses,
+            },
             create: game,
           }),
         ),
