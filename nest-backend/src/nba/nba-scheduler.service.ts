@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { NbaApiService } from './nba-api.service';
 import { PrismaService } from 'src/prisma/prisma.servicet';
+import { GameStatus } from '@prisma/client';
 
 @Injectable()
 export class NbaSchedulerService implements OnApplicationBootstrap {
@@ -10,7 +11,7 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
   constructor(
     private readonly nbaApi: NbaApiService,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   // Run on startup so you don't have to wait until midnight to test
   async onApplicationBootstrap() {
@@ -70,7 +71,7 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
           awayTeamWins: game.awayTeam.wins,
           awayTeamLosses: game.awayTeam.losses,
           gameTimePH,
-          status: 'SCHEDULED',
+          status: this.mapApiStatusToEnum(game.gameStatus),
         };
       });
 
@@ -95,5 +96,17 @@ export class NbaSchedulerService implements OnApplicationBootstrap {
     }
 
     return gswGames;
+  }
+
+  private mapApiStatusToEnum(apiStatus: number): GameStatus {
+    switch (apiStatus) {
+      case 2:
+        return 'LIVE';
+      case 3:
+        return 'FINAL';
+      case 1:
+      default:
+        return 'SCHEDULED';
+    }
   }
 }
