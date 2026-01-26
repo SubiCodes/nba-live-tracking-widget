@@ -6,27 +6,58 @@ datasource db {
   provider = "postgresql"
 }
 
+enum GameStatus {
+  SCHEDULED
+  LIVE
+  FINAL
+}
+
 model Game {
-  id        String   @id @default(cuid())
-  gameId    String   @unique
-  
+  id     String @id @default(cuid())
+  gameId String @unique
+
   homeTeamName    String
   homeTeamCity    String
   homeTeamTricode String
   homeTeamWins    Int
   homeTeamLosses  Int
-  
+
   awayTeamName    String
   awayTeamCity    String
   awayTeamTricode String
   awayTeamWins    Int
   awayTeamLosses  Int
-  
+
   gameTimePH DateTime
-  
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+
+  status GameStatus @default(SCHEDULED)
+
+  boxScore  BoxScore?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([gameId])
   @@index([gameTimePH])
+}
+
+model BoxScore {
+  id     String @id @default(cuid())
+  gameId String @unique
+  game   Game   @relation(fields: [gameId], references: [gameId], onDelete: Cascade)
+
+  // Explicit Team Identifiers for Frontend
+  homeTeamTricode String // e.g., "GSW"
+  awayTeamTricode String // e.g., "DAL"
+
+  // Live Scoring
+  homeScore Int @default(0)
+  awayScore Int @default(0)
+
+  // Live Timing
+  period     Int        @default(1)
+  gameClock  String // e.g., "08:24"
+  status     GameStatus @default(SCHEDULED)
+  statusText String // e.g., "Q4 08:24"
+
+  updatedAt DateTime @updatedAt
 }
