@@ -15,4 +15,4 @@ import { AppService } from './app.service';
   controllers: [AppController], // Add this line
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

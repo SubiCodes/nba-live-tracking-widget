@@ -6,7 +6,13 @@ import { NbaApiService } from './nba-api.service';
 import { PrismaService } from 'src/prisma/prisma.servicet';
 
 @Module({
-  providers: [NbaSchedulerService, NbaTrackerService, NbaEventsGateway, NbaApiService, PrismaService],
-  exports: [NbaApiService]
+  providers: [
+    NbaSchedulerService,
+    NbaTrackerService,
+    NbaEventsGateway,
+    NbaApiService,
+    PrismaService,
+  ],
+  exports: [NbaApiService],
 })
-export class NbaModule { }
+export class NbaModule {}
