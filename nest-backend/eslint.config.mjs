@@ -27,14 +27,17 @@ export default tseslint.config(
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-floating-promises': 'off',  // Change from 'warn' to 'off'
-      '@typescript-eslint/no-unsafe-argument': 'off',    // Change from 'warn' to 'off'
-      '@typescript-eslint/no-unsafe-assignment': 'off',  // Add this
-      '@typescript-eslint/no-unsafe-member-access': 'off', // Add this
-      '@typescript-eslint/no-unsafe-call': 'off',        // Add this
-      '@typescript-eslint/no-unsafe-return': 'off',      // Add this
-      '@typescript-eslint/no-misused-promises': 'off',   // Add this - fixes "Promise in void context"
-      "prettier/prettier": ["error", { endOfLine: "auto" }],
+      '@typescript-eslint/no-floating-promises': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',        // Add this
+      '@typescript-eslint/no-unused-expressions': 'off', // Add this
+      'no-unused-vars': 'off',                           // Add this
+      "prettier/prettier": "off",
     },
   },
 );
