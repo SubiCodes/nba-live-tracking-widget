@@ -52,15 +52,14 @@ export class NbaTrackerService implements OnModuleInit {
   private startLiveTracker(gameId: string) {
     const interval = setInterval(async () => {
       try {
-        const scoreboard = await this.nbaApi.getScoreboard();
-        const game = scoreboard.scoreboard?.games?.find(
-          (g) => g.gameId === gameId,
-        );
+        // Fetch specific game data instead of the whole league scoreboard
+        const boxscore = await this.nbaApi.getGameBoxscore(gameId);
+        const game = boxscore.game;
 
         if (!game) return;
 
         this.logger.debug(
-          `Live Score: ${game.awayTeam.score} - ${game.homeTeam.score}`,
+          `Live Score: ${game.awayTeam.teamName} ${game.awayTeam.score} - ${game.homeTeam.teamName} ${game.homeTeam.score}`,
         );
 
         // gameStatus 3 = Final
@@ -69,9 +68,12 @@ export class NbaTrackerService implements OnModuleInit {
           this.stopLiveTracker();
         }
       } catch (error) {
-        this.logger.error('Error in live tracker loop', error);
+        this.logger.error(
+          `Error in live tracker loop for game ${gameId}`,
+          error,
+        );
       }
-    }, 4000); // 4 seconds
+    }, 4000);
 
     this.schedulerRegistry.addInterval(this.TRACKER_NAME, interval);
   }
