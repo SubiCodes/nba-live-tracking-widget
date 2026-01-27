@@ -14,7 +14,7 @@ export class NbaTrackerService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private schedulerRegistry: SchedulerRegistry,
     // private readonly eventsGateway: EventsGateway, // Inject this when ready
-  ) {}
+  ) { }
 
   onModuleInit() {
     this.logger.log('NBA Tracker Service Initialized');
@@ -26,60 +26,84 @@ export class NbaTrackerService implements OnModuleInit {
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async monitorGameStatus() {
+    // 1. Skip if we are already actively tracking a game
     if (this.isTrackerRunning()) return;
 
-    // 1. Find a game that is SCHEDULED but the start time has passed (or is now)
-    const gameToStart = await this.prisma.game.findFirst({
-      where: {
-        status: GameStatus.SCHEDULED,
-        gameTimePH: { lte: new Date() },
-      },
-      orderBy: { gameTimePH: 'asc' },
-    });
+    try {
+      this.logger.debug('Checking live scoreboard for Warriors games...');
 
-    if (!gameToStart) return;
+      // 2. Fetch the current league-wide scoreboard
+      const scoreboard = await this.nbaApi.getScoreboard();
+      const games = scoreboard.scoreboard?.games || [];
 
-    // 2. Verify with Live Scoreboard API
-    const scoreboard = await this.nbaApi.getScoreboard();
-    const liveMatch = scoreboard.scoreboard?.games?.find(
-      (g) => g.gameId === gameToStart.gameId,
-    );
+      // 3. Find if any Warriors game is currently LIVE (gameStatus 2)
+      const liveGswGame = games.find(
+        (g) =>
+          (g.homeTeam.teamTricode === 'GSW' || g.awayTeam.teamTricode === 'GSW') &&
+          g.gameStatus === 2,
+      );
 
-    // gameStatus 2 = Live / In-Progress
-    if (liveMatch && liveMatch.gameStatus === 2) {
-      this.logger.log(`Game ${gameToStart.gameId} is LIVE. Starting 4s tracker.`);
-      this.startLiveTracker(gameToStart.gameId);
+      if (liveGswGame) {
+        this.logger.log(`Found LIVE Warriors game: ${liveGswGame.gameId}. Starting tracker.`);
+
+        // Ensure the game exists in our DB (or update its status) before starting
+        await this.syncGameStatus(liveGswGame.gameId, GameStatus.LIVE);
+
+        this.startLiveTracker(liveGswGame.gameId);
+      }
+    } catch (error) {
+      this.logger.error('Failed to monitor game status via scoreboard API', error.stack);
     }
   }
+
+  /**
+   * Helper to ensure our Database reflects the LIVE status found in the API
+   */
+  private async syncGameStatus(gameId: string, status: GameStatus) {
+    await this.prisma.game.updateMany({
+      where: { gameId },
+      data: { status },
+    });
+  }
+
 
   /**
    * Starts a high-frequency interval to poll the boxscore.
    */
   private startLiveTracker(gameId: string) {
+    // Use a local variable to cache the last state in memory
+    let lastStateCache: any = null;
+
     const interval = setInterval(async () => {
       try {
-        // 1. Fetch current data from NBA API
+        // 1. Fetch current data from NBA API (The only "slow" part remaining)
         const boxscoreData = await this.nbaApi.getGameBoxscore(gameId);
         const g = boxscoreData.game;
         if (!g) return;
 
-        // 2. Fetch last saved state from DB for comparison
-        const lastSaved = await this.prisma.boxScore.findUnique({
-          where: { gameId },
-        });
-
-        // 3. Compare for changes: Check Scores, Period, or Game Clock
-        const hasChanged = 
-          !lastSaved || 
-          lastSaved.homeScore !== g.homeTeam.score ||
-          lastSaved.awayScore !== g.awayTeam.score ||
-          lastSaved.gameClock !== g.gameClock ||
-          lastSaved.period !== g.period;
+        // 2. Compare against in-memory cache instead of Database
+        const hasChanged =
+          !lastStateCache ||
+          lastStateCache.homeScore !== g.homeTeam.score ||
+          lastStateCache.awayScore !== g.awayTeam.score ||
+          lastStateCache.gameClock !== g.gameClock ||
+          lastStateCache.period !== g.period ||
+          lastStateCache.statusText !== g.gameStatusText; // Detects Timeouts/End of Quarters
 
         if (hasChanged) {
           const apiStatus = this.mapStatus(g.gameStatus);
 
-          // 4. Update Database
+          // Update the in-memory cache immediately
+          lastStateCache = {
+            homeScore: g.homeTeam.score,
+            awayScore: g.awayTeam.score,
+            gameClock: g.gameClock,
+            period: g.period,
+            statusText: g.gameStatusText,
+          };
+
+          // 3. Perform DB Updates in the background (don't 'await' if you want max speed)
+          // We still await here for data integrity, but the check above is now instant.
           const updatedBoxScore = await this.prisma.boxScore.upsert({
             where: { gameId },
             update: {
@@ -103,21 +127,20 @@ export class NbaTrackerService implements OnModuleInit {
             },
           });
 
-          // Keep the parent Game status in sync
           await this.prisma.game.update({
             where: { gameId },
-            data: { status: apiStatus }
+            data: { status: apiStatus },
           });
 
-          // 5. Emit via WebSocket for Mobile App
-          // this.eventsGateway.server.emit(`game_update_${gameId}`, updatedBoxScore);
-          
           this.logger.debug(
             `Update: [${g.awayTeam.teamTricode} ${g.awayTeam.score}] @ [${g.homeTeam.teamTricode} ${g.homeTeam.score}] - ${g.gameStatusText}`
           );
+
+          // 4. Emit via WebSocket
+          // this.eventsGateway.server.emit(`game_update_${gameId}`, updatedBoxScore);
         }
 
-        // 6. Stop tracker if game status is 3 (Final)
+        // 5. Final check
         if (g.gameStatus === 3) {
           this.logger.log(`Game ${gameId} has ended. Stopping tracker.`);
           this.stopLiveTracker();
@@ -125,7 +148,7 @@ export class NbaTrackerService implements OnModuleInit {
       } catch (error) {
         this.logger.error(`Error in live tracker loop for ${gameId}`, error.stack);
       }
-    }, 4000);
+    }, 2000); // 2s is safer for preventing API rate limits while keeping it snappy
 
     this.schedulerRegistry.addInterval(this.TRACKER_NAME, interval);
   }
