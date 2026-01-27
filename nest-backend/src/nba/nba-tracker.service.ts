@@ -1,186 +1,137 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+/* eslint-disable no-empty */
+import { Injectable, Logger } from '@nestjs/common';
 import { SchedulerRegistry, Cron, CronExpression } from '@nestjs/schedule';
 import { NbaApiService } from './nba-api.service';
 import { PrismaService } from 'src/prisma/prisma.servicet';
 import { GameStatus } from '@prisma/client';
 
 @Injectable()
-export class NbaTrackerService implements OnModuleInit {
+export class NbaTrackerService {
   private readonly logger = new Logger(NbaTrackerService.name);
   private readonly TRACKER_NAME = 'gsw_live_tracker';
+
+  // THE LIVE CACHE: This holds the source of truth during the game
+  private liveBoxScoreCache: any = null;
 
   constructor(
     private readonly nbaApi: NbaApiService,
     private readonly prisma: PrismaService,
     private schedulerRegistry: SchedulerRegistry,
-    // private readonly eventsGateway: EventsGateway, // Inject this when ready
+    // private readonly eventsGateway: EventsGateway, 
   ) { }
 
-  onModuleInit() {
-    this.logger.log('NBA Tracker Service Initialized');
+  /**
+   * Providing a Getter so your Controller can return the current 
+   * live score instantly if a user joins mid-game.
+   */
+  getLiveScore() {
+    return this.liveBoxScoreCache;
   }
 
-  /**
-   * Monitor for upcoming or currently live games.
-   * Runs every minute.
-   */
   @Cron(CronExpression.EVERY_MINUTE)
   async monitorGameStatus() {
-    // 1. Skip if we are already actively tracking a game
     if (this.isTrackerRunning()) return;
 
-    try {
-      this.logger.debug('Checking live scoreboard for Warriors games...');
+    const scoreboard = await this.nbaApi.getScoreboard();
+    const liveGswGame = scoreboard.scoreboard?.games?.find(
+      (g) =>
+        (g.homeTeam.teamTricode === 'GSW' || g.awayTeam.teamTricode === 'GSW') &&
+        g.gameStatus === 2,
+    );
 
-      // 2. Fetch the current league-wide scoreboard
-      const scoreboard = await this.nbaApi.getScoreboard();
-      const games = scoreboard.scoreboard?.games || [];
-
-      // 3. Find if any Warriors game is currently LIVE (gameStatus 2)
-      const liveGswGame = games.find(
-        (g) =>
-          (g.homeTeam.teamTricode === 'GSW' || g.awayTeam.teamTricode === 'GSW') &&
-          g.gameStatus === 2,
-      );
-
-      if (liveGswGame) {
-        this.logger.log(`Found LIVE Warriors game: ${liveGswGame.gameId}. Starting tracker.`);
-
-        // Ensure the game exists in our DB (or update its status) before starting
-        await this.syncGameStatus(liveGswGame.gameId, GameStatus.LIVE);
-
-        this.startLiveTracker(liveGswGame.gameId);
-      }
-    } catch (error) {
-      this.logger.error('Failed to monitor game status via scoreboard API', error.stack);
+    if (liveGswGame) {
+      this.logger.log(`LIVE game detected: ${liveGswGame.gameId}`);
+      this.startLiveTracker(liveGswGame.gameId);
     }
   }
 
-  /**
-   * Helper to ensure our Database reflects the LIVE status found in the API
-   */
-  private async syncGameStatus(gameId: string, status: GameStatus) {
-    await this.prisma.game.updateMany({
-      where: { gameId },
-      data: { status },
-    });
-  }
-
-
-  /**
-   * Starts a high-frequency interval to poll the boxscore.
-   */
   private startLiveTracker(gameId: string) {
-    // Use a local variable to cache the last state in memory
-    let lastStateCache: any = null;
-
     const interval = setInterval(async () => {
       try {
-        // 1. Fetch current data from NBA API (The only "slow" part remaining)
         const boxscoreData = await this.nbaApi.getGameBoxscore(gameId);
         const g = boxscoreData.game;
         if (!g) return;
 
-        // 2. Compare against in-memory cache instead of Database
+        // 1. Compare API data to our IN-MEMORY cache
         const hasChanged =
-          !lastStateCache ||
-          lastStateCache.homeScore !== g.homeTeam.score ||
-          lastStateCache.awayScore !== g.awayTeam.score ||
-          lastStateCache.gameClock !== g.gameClock ||
-          lastStateCache.period !== g.period ||
-          lastStateCache.statusText !== g.gameStatusText; // Detects Timeouts/End of Quarters
+          !this.liveBoxScoreCache ||
+          this.liveBoxScoreCache.homeScore !== g.homeTeam.score ||
+          this.liveBoxScoreCache.awayScore !== g.awayTeam.score ||
+          this.liveBoxScoreCache.gameClock !== g.gameClock ||
+          this.liveBoxScoreCache.statusText !== g.gameStatusText;
 
         if (hasChanged) {
-          const apiStatus = this.mapStatus(g.gameStatus);
-
-          // Update the in-memory cache immediately
-          lastStateCache = {
+          // 2. Update the Memory Cache (This is what new users will see)
+          this.liveBoxScoreCache = {
+            gameId: g.gameId,
             homeScore: g.homeTeam.score,
             awayScore: g.awayTeam.score,
             gameClock: g.gameClock,
             period: g.period,
             statusText: g.gameStatusText,
+            homeTeamTricode: g.homeTeam.teamTricode,
+            awayTeamTricode: g.awayTeam.teamTricode,
           };
 
-          // 3. Perform DB Updates in the background (don't 'await' if you want max speed)
-          // We still await here for data integrity, but the check above is now instant.
-          const updatedBoxScore = await this.prisma.boxScore.upsert({
-            where: { gameId },
-            update: {
-              homeScore: g.homeTeam.score,
-              awayScore: g.awayTeam.score,
-              gameClock: g.gameClock,
-              period: g.period,
-              status: apiStatus,
-              statusText: g.gameStatusText,
-            },
-            create: {
-              gameId: g.gameId,
-              homeTeamTricode: g.homeTeam.teamTricode,
-              awayTeamTricode: g.awayTeam.teamTricode,
-              homeScore: g.homeTeam.score,
-              awayScore: g.awayTeam.score,
-              gameClock: g.gameClock,
-              period: g.period,
-              status: apiStatus,
-              statusText: g.gameStatusText,
-            },
-          });
+          // 3. Emit to WebSockets IMMEDIATELY
+          // this.eventsGateway.server.emit(`game_update`, this.liveBoxScoreCache);
 
-          await this.prisma.game.update({
-            where: { gameId },
-            data: { status: apiStatus },
-          });
-
-          this.logger.debug(
-            `Update: [${g.awayTeam.teamTricode} ${g.awayTeam.score}] @ [${g.homeTeam.teamTricode} ${g.homeTeam.score}] - ${g.gameStatusText}`
-          );
-
-          // 4. Emit via WebSocket
-          // this.eventsGateway.server.emit(`game_update_${gameId}`, updatedBoxScore);
+          this.logger.debug(`Live Update Sent: ${g.gameStatusText}`);
         }
 
-        // 5. Final check
+        // 4. If Game Ends: Save to DB ONCE and Stop
         if (g.gameStatus === 3) {
-          this.logger.log(`Game ${gameId} has ended. Stopping tracker.`);
+          this.logger.log(`Game ${gameId} FINISHED. Saving final result to DB.`);
+          await this.saveFinalResult(g);
           this.stopLiveTracker();
         }
       } catch (error) {
-        this.logger.error(`Error in live tracker loop for ${gameId}`, error.stack);
+        this.logger.error(`Tracker Error: ${error.message}`);
       }
-    }, 2000); // 2s is safer for preventing API rate limits while keeping it snappy
+    }, 2000);
 
     this.schedulerRegistry.addInterval(this.TRACKER_NAME, interval);
   }
 
-  /**
-   * Helper to map NBA API numeric status to Prisma Enum
-   */
-  private mapStatus(apiStatus: number): GameStatus {
-    switch (apiStatus) {
-      case 2:
-        return GameStatus.LIVE;
-      case 3:
-        return GameStatus.FINAL;
-      default:
-        return GameStatus.SCHEDULED;
-    }
-  }
+  private async saveFinalResult(g: any) {
+    await this.prisma.boxScore.upsert({
+      where: { gameId: g.gameId },
+      update: {
+        homeScore: g.homeTeam.score,
+        awayScore: g.awayTeam.score,
+        gameClock: g.gameClock || '00:00', // Provide clock
+        period: g.period,                  // Provide period
+        status: GameStatus.FINAL,
+        statusText: 'Final',
+      },
+      create: {
+        gameId: g.gameId,
+        homeTeamTricode: g.homeTeam.teamTricode,
+        awayTeamTricode: g.awayTeam.teamTricode,
+        homeScore: g.homeTeam.score,
+        awayScore: g.awayTeam.score,
+        gameClock: g.gameClock || '00:00', // Provide clock
+        period: g.period,                  // Provide period
+        status: GameStatus.FINAL,
+        statusText: 'Final',
+      },
+    });
 
-  /**
-   * Stops the active interval and removes it from the registry
-   */
+    // Background update for Game table
+    this.prisma.game.update({
+      where: { gameId: g.gameId },
+      data: { status: GameStatus.FINAL },
+    }).catch(e => this.logger.error(`Final Game status update failed: ${e.message}`));
+
+    this.liveBoxScoreCache = null;
+  }
+  
   private stopLiveTracker() {
     try {
       this.schedulerRegistry.deleteInterval(this.TRACKER_NAME);
-    } catch (e) {
-      this.logger.warn(`Stop failed: Tracker not running. ${e.message}`);
-    }
+    } catch { }
   }
 
-  /**
-   * Utility to check if the interval is already registered
-   */
   private isTrackerRunning(): boolean {
     try {
       this.schedulerRegistry.getInterval(this.TRACKER_NAME);
