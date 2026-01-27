@@ -37,6 +37,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6ae7cbae-c87a-47de-9da1-1278e246c65d"
+      }
+    },
+    "owner": "subicodes"
   }
 }
