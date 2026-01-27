@@ -76,7 +76,11 @@ export class NbaTrackerService {
           // 3. Emit to WebSockets IMMEDIATELY
           // this.eventsGateway.server.emit(`game_update`, this.liveBoxScoreCache);
 
+          this.logger.debug(`-------------------------------`);
           this.logger.debug(`Live Update Sent: ${g.gameStatusText}`);
+          this.logger.debug(`Score: ${g.homeTeam.teamTricode} ${g.homeTeam.score} - ${g.awayTeam.score} ${g.awayTeam.teamTricode}`);
+          this.logger.debug(`Time: ${g.gameClock} Q${g.period}`);
+          this.logger.debug(`-------------------------------`);
         }
 
         // 4. If Game Ends: Save to DB ONCE and Stop
@@ -125,7 +129,7 @@ export class NbaTrackerService {
 
     this.liveBoxScoreCache = null;
   }
-  
+
   private stopLiveTracker() {
     try {
       this.schedulerRegistry.deleteInterval(this.TRACKER_NAME);
