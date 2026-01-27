@@ -11,7 +11,7 @@ const widgetConfig: WithAndroidWidgetsParams = {
             targetCellWidth: 5,
             targetCellHeight: 2,
             description: 'This is my first Expo widget',
-            previewImage: './assets/widget-preview/hello.png',
+            // previewImage: './assets/widget-preview/hello.png',
             updatePeriodMillis: 0,
             resizeMode: 'horizontal|vertical',
         },
